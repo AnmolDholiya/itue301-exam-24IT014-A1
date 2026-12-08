@@ -7,7 +7,7 @@ import LoginPage from './pages/LoginPage';
 import BookAppointmentPage from './pages/BookAppointmentPage';
 import MyAppointmentsPage from './pages/MyAppointmentsPage';
 
-// Lazy-load DoctorPanel so it is fetched only when the user visits /doctor
+// Lazy-load DoctorPanel so it is downloaded as a separate JS chunk only for doctors
 const DoctorPanel = lazy(() => import('./pages/DoctorPanel'));
 
 function App() {
@@ -37,9 +37,11 @@ function App() {
             <Route
               path="/doctor"
               element={
-                <Suspense fallback={<div className="loading-box">Loading Doctor Panel...</div>}>
-                  <DoctorPanel />
-                </Suspense>
+                <ProtectedRoute allowedRoles={['doctor']}>
+                  <Suspense fallback={<div className="loading-box">Loading doctor tools...</div>}>
+                    <DoctorPanel />
+                  </Suspense>
+                </ProtectedRoute>
               }
             />
           </Routes>

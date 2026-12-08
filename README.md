@@ -191,6 +191,13 @@ Expected response:
 - **Project:** MediSlot Clinic Appointment Booking System
 - **Practical Set:** B
 
+## Performance Testing (Lazy Loading)
+
+| Version | Main JS Bundle Size |
+|---|---|
+| Before lazy loading | 276.91 kB (gzip: 87.28 kB) |
+| After lazy loading | 277.16 kB (gzip: 87.58 kB) + `DoctorPanel` chunk: 1.13 kB (gzip: 0.46 kB) |
+
 ## Security
 
 - Passwords are stored using bcrypt hashing.

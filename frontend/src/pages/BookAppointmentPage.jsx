@@ -1,13 +1,7 @@
-import { useState } from 'react';
-import AppointmentCard from '../components/AppointmentCard';
-
-// Temporary local doctor list for Task 1 UI demonstration.
-// Replace with GET /api/v1/doctors API call in Task 2.
-const TEMP_DOCTORS = [
-  { id: 'doc-1', name: 'Dr. Aarav Sharma', specialization: 'General Physician', consultationFee: 500 },
-  { id: 'doc-2', name: 'Dr. Priya Patel', specialization: 'Dermatologist', consultationFee: 700 },
-  { id: 'doc-3', name: 'Dr. Rohan Mehta', specialization: 'Pediatrician', consultationFee: 650 },
-];
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { API_BASE_URL } from '../api/apiConfig';
 
 const TIME_SLOTS = [
   '09:00',
@@ -20,50 +14,109 @@ const TIME_SLOTS = [
   '12:30',
 ];
 
-const STORAGE_KEY = 'medislot_appointments';
-
 function BookAppointmentPage() {
-  const [doctorId, setDoctorId] = useState(TEMP_DOCTORS[0].id);
+  const [doctors, setDoctors] = useState([]);
+  const [loadingDoctors, setLoadingDoctors] = useState(true);
+
+  const [doctorId, setDoctorId] = useState('');
   const [date, setDate] = useState('');
   const [timeSlot, setTimeSlot] = useState(TIME_SLOTS[0]);
   const [visitType, setVisitType] = useState('in-person');
-  const [bookedAppointment, setBookedAppointment] = useState(null);
 
-  // Find selected doctor and calculate payable fee directly during rendering
-  const selectedDoctor = TEMP_DOCTORS.find((doc) => doc.id === doctorId) || TEMP_DOCTORS[0];
-  const payableFee =
-    visitType === 'video'
-      ? Math.round(selectedDoctor.consultationFee * 0.8)
-      : selectedDoctor.consultationFee;
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [bookedAppointmentNo, setBookedAppointmentNo] = useState('');
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!date) return;
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
 
-    const existing = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-    const newAppointment = {
-      appointmentNo: `MS-${1001 + existing.length}`,
-      doctorName: selectedDoctor.name,
-      date,
-      timeSlot,
-      visitType,
-      status: 'booked',
-      fee: payableFee,
+  useEffect(() => {
+    const fetchDoctors = async () => {
+      setLoadingDoctors(true);
+      setError('');
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/doctors`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+
+        if (response.status === 401) {
+          logout();
+          navigate('/', { replace: true });
+          return;
+        }
+
+        if (!response.ok) {
+          throw new Error('Failed to load doctors');
+        }
+
+        const data = await response.json();
+        const list = Array.isArray(data) ? data : data.doctors || data.data || [];
+        setDoctors(list);
+
+        if (list.length > 0) {
+          setDoctorId(list[0]._id || list[0].id);
+        }
+      } catch (err) {
+        setError('Unable to load doctors list. Please try again.');
+      } finally {
+        setLoadingDoctors(false);
+      }
     };
 
-    localStorage.setItem(STORAGE_KEY, JSON.stringify([...existing, newAppointment]));
-    setBookedAppointment(newAppointment);
-  };
+    fetchDoctors();
+  }, [token, logout, navigate]);
 
-  const handleCancelPreview = (appointmentNo) => {
-    const existing = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-    const updated = existing.map((item) =>
-      item.appointmentNo === appointmentNo ? { ...item, status: 'cancelled' } : item
-    );
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    setBookedAppointment((prev) =>
-      prev && prev.appointmentNo === appointmentNo ? { ...prev, status: 'cancelled' } : prev
-    );
+  const selectedDoctor = doctors.find((doc) => (doc._id || doc.id) === doctorId);
+  const estimatedFee = selectedDoctor
+    ? visitType === 'video'
+      ? Math.round(selectedDoctor.consultationFee * 0.8)
+      : selectedDoctor.consultationFee
+    : null;
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!doctorId || !date) return;
+
+    setSubmitting(true);
+    setError('');
+    setBookedAppointmentNo('');
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/appointments`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          doctorId,
+          date,
+          timeSlot,
+          visitType,
+        }),
+      });
+
+      if (response.status === 401) {
+        logout();
+        navigate('/', { replace: true });
+        return;
+      }
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.message || 'Unable to book appointment. Please try again.');
+        return;
+      }
+
+      const appointmentNo = data.appointment?.appointmentNo || data.appointmentNo;
+      setBookedAppointmentNo(appointmentNo || 'Confirmed');
+    } catch (err) {
+      setError('Unable to book appointment. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -73,17 +126,41 @@ function BookAppointmentPage() {
         <p className="subtitle">Choose your doctor, preferred date, time slot, and consultation mode.</p>
       </div>
 
+      {error && <div className="alert-error">{error}</div>}
+      {bookedAppointmentNo && (
+        <div className="alert-success">
+          Appointment booked successfully! Your Appointment Number is{' '}
+          <strong>#{bookedAppointmentNo}</strong>.
+        </div>
+      )}
+
       <div className="booking-layout">
         <form className="card form-stack" onSubmit={handleSubmit}>
           <label className="form-field">
             <span>Select Doctor</span>
-            <select value={doctorId} onChange={(e) => setDoctorId(e.target.value)}>
-              {TEMP_DOCTORS.map((doc) => (
-                <option key={doc.id} value={doc.id}>
-                  {doc.name} — {doc.specialization} (₹{doc.consultationFee})
-                </option>
-              ))}
-            </select>
+            {loadingDoctors ? (
+              <p className="subtitle">Loading doctors...</p>
+            ) : (
+              <select
+                value={doctorId}
+                onChange={(e) => setDoctorId(e.target.value)}
+                disabled={doctors.length === 0}
+                required
+              >
+                {doctors.length === 0 ? (
+                  <option value="">No doctors available</option>
+                ) : (
+                  doctors.map((doc) => {
+                    const id = doc._id || doc.id;
+                    return (
+                      <option key={id} value={id}>
+                        {doc.name} — {doc.specialization} (₹{doc.consultationFee})
+                      </option>
+                    );
+                  })
+                )}
+              </select>
+            )}
           </label>
 
           <div className="form-row-2">
@@ -142,8 +219,12 @@ function BookAppointmentPage() {
             </div>
           </div>
 
-          <button type="submit" className="btn-primary btn-full">
-            Confirm Booking
+          <button
+            type="submit"
+            className="btn-primary btn-full"
+            disabled={submitting || loadingDoctors || !doctorId}
+          >
+            {submitting ? 'Booking...' : 'Confirm Booking'}
           </button>
         </form>
 
@@ -151,48 +232,27 @@ function BookAppointmentPage() {
           <h2>Fee Summary</h2>
           <div className="summary-row">
             <span>Doctor</span>
-            <strong>{selectedDoctor.name}</strong>
+            <strong>{selectedDoctor ? selectedDoctor.name : '—'}</strong>
           </div>
           <div className="summary-row">
             <span>Specialization</span>
-            <span>{selectedDoctor.specialization}</span>
+            <span>{selectedDoctor ? selectedDoctor.specialization : '—'}</span>
           </div>
           <div className="summary-row">
             <span>Consultation Fee</span>
-            <span>₹{selectedDoctor.consultationFee}</span>
+            <span>{selectedDoctor ? `₹${selectedDoctor.consultationFee}` : '—'}</span>
           </div>
           <div className="summary-row">
             <span>Visit Type</span>
             <span className="capitalize">{visitType}</span>
           </div>
-          {visitType === 'video' && (
-            <div className="summary-row discount-row">
-              <span>Video Discount (20%)</span>
-              <span>-₹{selectedDoctor.consultationFee - payableFee}</span>
-            </div>
-          )}
           <div className="summary-total">
-            <span>Payable Fee</span>
-            <strong>₹{payableFee}</strong>
+            <span>Estimated Fee</span>
+            <strong>{estimatedFee !== null ? `₹${estimatedFee}` : '—'}</strong>
           </div>
+          <p className="panel-note">Final payable fee is verified by the server.</p>
         </aside>
       </div>
-
-      {bookedAppointment && (
-        <div className="confirmation-box">
-          <h2>Appointment Confirmed</h2>
-          <AppointmentCard
-            appointmentNo={bookedAppointment.appointmentNo}
-            doctorName={bookedAppointment.doctorName}
-            date={bookedAppointment.date}
-            timeSlot={bookedAppointment.timeSlot}
-            visitType={bookedAppointment.visitType}
-            status={bookedAppointment.status}
-            fee={bookedAppointment.fee}
-            onCancel={handleCancelPreview}
-          />
-        </div>
-      )}
     </section>
   );
 }
