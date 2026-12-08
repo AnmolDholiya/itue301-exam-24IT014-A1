@@ -1,19 +1,51 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import NavBar from './components/NavBar';
+import ProtectedRoute from './components/ProtectedRoute';
+import LoginPage from './pages/LoginPage';
+import BookAppointmentPage from './pages/BookAppointmentPage';
+import MyAppointmentsPage from './pages/MyAppointmentsPage';
 
-function Home() {
-  return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', padding: '2rem' }}>
-      <h1>MediSlot Clinic Appointment Booking System</h1>
-      <p>Frontend initialized successfully.</p>
-    </main>
-  );
-}
+// Lazy-load DoctorPanel so it is fetched only when the user visits /doctor
+const DoctorPanel = lazy(() => import('./pages/DoctorPanel'));
 
 function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-    </Routes>
+    <AuthProvider>
+      <div className="app-shell">
+        <NavBar />
+        <main className="main-content">
+          <Routes>
+            <Route path="/" element={<LoginPage />} />
+            <Route
+              path="/book"
+              element={
+                <ProtectedRoute>
+                  <BookAppointmentPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/my-appointments"
+              element={
+                <ProtectedRoute>
+                  <MyAppointmentsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/doctor"
+              element={
+                <Suspense fallback={<div className="loading-box">Loading Doctor Panel...</div>}>
+                  <DoctorPanel />
+                </Suspense>
+              }
+            />
+          </Routes>
+        </main>
+      </div>
+    </AuthProvider>
   );
 }
 
