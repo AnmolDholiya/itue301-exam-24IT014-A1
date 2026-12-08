@@ -4,8 +4,10 @@ import { AuthProvider } from './context/AuthContext';
 import NavBar from './components/NavBar';
 import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
 import BookAppointmentPage from './pages/BookAppointmentPage';
 import MyAppointmentsPage from './pages/MyAppointmentsPage';
+import AdminPanel from './pages/AdminPanel';
 
 // Lazy-load DoctorPanel so it is downloaded as a separate JS chunk only for doctors
 const DoctorPanel = lazy(() => import('./pages/DoctorPanel'));
@@ -18,6 +20,7 @@ function App() {
         <main className="main-content">
           <Routes>
             <Route path="/" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
             <Route
               path="/book"
               element={
@@ -37,10 +40,18 @@ function App() {
             <Route
               path="/doctor"
               element={
-                <ProtectedRoute allowedRoles={['doctor']}>
+                <ProtectedRoute allowedRoles={['doctor', 'admin']}>
                   <Suspense fallback={<div className="loading-box">Loading doctor tools...</div>}>
                     <DoctorPanel />
                   </Suspense>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AdminPanel />
                 </ProtectedRoute>
               }
             />

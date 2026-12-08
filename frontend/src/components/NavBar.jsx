@@ -2,7 +2,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 function NavBar() {
-  const { user, token, logout } = useAuth();
+  const { user, token, role, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -26,6 +26,9 @@ function NavBar() {
           <Link to="/book" className={isActive('/book')}>Book Appointment</Link>
           <Link to="/my-appointments" className={isActive('/my-appointments')}>My Appointments</Link>
           <Link to="/doctor" className={isActive('/doctor')}>Doctor Panel</Link>
+          {role === 'admin' && (
+            <Link to="/admin" className={isActive('/admin')}>Admin Panel</Link>
+          )}
         </div>
 
         <div className="navbar-auth">

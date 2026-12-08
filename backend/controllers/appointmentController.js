@@ -114,6 +114,27 @@ const createAppointment = async (req, res, next) => {
 };
 
 /**
+ * GET /api/v1/appointments
+ * Doctor/Admin endpoint returning all appointments sorted newest first,
+ * with patient and doctor details populated.
+ */
+const getAllAppointments = async (req, res, next) => {
+  try {
+    const appointments = await Appointment.find()
+      .sort({ date: -1, createdAt: -1 })
+      .populate('patientId', 'name email phone')
+      .populate('doctorId', 'name specialization');
+
+    res.status(200).json({
+      success: true,
+      appointments,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * GET /api/v1/appointments/my
  * Returns logged-in patient's appointments sorted by date newest first,
  * with doctor name and specialization populated.
@@ -223,6 +244,7 @@ const updateAppointmentStatus = async (req, res, next) => {
 
 module.exports = {
   createAppointment,
+  getAllAppointments,
   getMyAppointments,
   cancelAppointment,
   updateAppointmentStatus,

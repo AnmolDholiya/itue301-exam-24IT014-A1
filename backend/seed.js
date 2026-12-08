@@ -40,6 +40,19 @@ const seedData = async () => {
       console.log('Seeded doctor user: doctor@medislot.com');
     }
 
+    // 2.5. Seed Demo Admin User
+    let adminUser = await User.findOne({ email: 'admin@medislot.com' });
+    if (!adminUser) {
+      adminUser = await User.create({
+        name: 'MediSlot Admin',
+        email: 'admin@medislot.com',
+        password: hashedPassword,
+        phone: '9876543212',
+        role: 'admin',
+      });
+      console.log('Seeded admin user: admin@medislot.com');
+    }
+
     // 3. Seed Doctors (different specializations, fees 100-5000, at least one unavailable)
     const doctorsList = [
       {

@@ -189,6 +189,23 @@ body {
   margin-bottom: 1.25rem;
 }
 
+.auth-switch {
+  margin-top: 1.15rem;
+  text-align: center;
+  font-size: 0.92rem;
+  color: #475569;
+}
+
+.auth-switch a {
+  color: #0284c7;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-switch a:hover {
+  text-decoration: underline;
+}
+
 .session-info {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -224,6 +241,9 @@ body {
 
 .form-field input[type='email'],
 .form-field input[type='password'],
+.form-field input[type='text'],
+.form-field input[type='tel'],
+.form-field input[type='number'],
 .form-field input[type='date'],
 .form-field select {
   padding: 0.65rem 0.85rem;
@@ -429,6 +449,27 @@ a.btn-primary {
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
   margin-bottom: 1.25rem;
+}
+
+.checkbox-field {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: #334155;
+  cursor: pointer;
+}
+
+.doctor-list-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.doctor-list-mini .summary-row {
+  border-bottom: 1px solid #f1f5f9;
+  padding-bottom: 0.55rem;
 }
 
 /* Appointment Cards */

@@ -35,6 +35,41 @@ const getDoctors = async (req, res, next) => {
 };
 
 /**
+ * POST /api/v1/doctors
+ * Admin-only endpoint to add a new doctor and invalidate the doctors cache.
+ */
+const createDoctor = async (req, res, next) => {
+  try {
+    const { name, specialization, consultationFee, isAvailable } = req.body;
+
+    if (!name || !specialization || consultationFee === undefined) {
+      return res.status(400).json({
+        success: false,
+        message: 'Name, specialization, and consultationFee are required.',
+      });
+    }
+
+    const doctor = await Doctor.create({
+      name: name.trim(),
+      specialization: specialization.trim(),
+      consultationFee: Number(consultationFee),
+      isAvailable: typeof isAvailable === 'boolean' ? isAvailable : true,
+    });
+
+    // Invalidate cached doctor list so the new doctor appears immediately
+    cache.del(DOCTORS_CACHE_KEY);
+
+    res.status(201).json({
+      success: true,
+      message: 'Doctor added successfully.',
+      doctor,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * PATCH /api/v1/doctors/:id
  * Doctor-only endpoint to update doctor availability.
  * Invalidates the doctors cache so the next GET fetches fresh data.
@@ -92,4 +127,4 @@ const updateDoctorAvailability = async (req, res, next) => {
   }
 };
 
-module.exports = { getDoctors, updateDoctorAvailability };
+module.exports = { getDoctors, createDoctor, updateDoctorAvailability };

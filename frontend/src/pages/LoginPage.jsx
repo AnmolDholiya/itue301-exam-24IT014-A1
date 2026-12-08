@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { API_BASE_URL } from '../api/apiConfig';
 
@@ -32,7 +32,13 @@ function LoginPage() {
       }
 
       login(data.user, data.token, data.user.role);
-      navigate(data.user.role === 'doctor' ? '/doctor' : '/book');
+      if (data.user.role === 'admin') {
+        navigate('/admin');
+      } else if (data.user.role === 'doctor') {
+        navigate('/doctor');
+      } else {
+        navigate('/book');
+      }
     } catch (err) {
       setError('Unable to connect to server. Please make sure the backend is running.');
     } finally {
@@ -111,6 +117,10 @@ function LoginPage() {
             {loading ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
+
+        <p className="auth-switch">
+          New to MediSlot? <Link to="/register">Create an account</Link>
+        </p>
       </div>
     </section>
   );
