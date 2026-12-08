@@ -1,0 +1,203 @@
+# MediSlot – Clinic Appointment Booking System
+
+## Project Overview
+
+MediSlot is a web-based clinic appointment booking system developed using React, Node.js, Express.js and MongoDB.
+
+It allows patients to book and manage appointments, doctors to manage patient visits, and administrators to manage the system.
+
+## Technologies Used
+
+**Frontend**
+- React.js
+- Vite
+- React Router DOM
+- JavaScript
+
+**Backend**
+- Node.js
+- Express.js
+- Mongoose
+- JWT Authentication
+- bcrypt
+- Node-cache
+- EventEmitter
+
+**Database**
+- MongoDB
+- MongoDB Compass
+
+## Project Structure
+
+```text
+MediSlot/
+│
+├── frontend/
+│   ├── src/
+│   ├── public/
+│   ├── package.json
+│   └── .env
+│
+├── backend/
+│   ├── config/
+│   ├── models/
+│   ├── controllers/
+│   ├── routes/
+│   ├── middleware/
+│   ├── events/
+│   ├── listeners/
+│   ├── server.js
+│   ├── package.json
+│   ├── .env
+│   └── .env.example
+│
+├── .gitignore
+└── README.md
+```
+
+## Requirements
+
+Install the following before running the project:
+
+- Node.js
+- npm
+- MongoDB Community Server
+- MongoDB Compass
+- VS Code
+
+## Installation and Setup
+
+### 1. Clone the Repository
+
+```bash
+git clone <your-repository-url>
+cd MediSlot
+```
+
+### 2. Backend Setup
+
+```bash
+cd backend
+npm install
+```
+
+Create a `.env` file inside the backend folder:
+
+```env
+PORT=5000
+MONGO_URI=mongodb://127.0.0.1:27017/medislot
+JWT_SECRET=your_secret_key
+```
+
+Start the backend:
+
+```bash
+npm run dev
+```
+
+Backend URL:
+
+```text
+http://localhost:5000
+```
+
+### 3. Frontend Setup
+
+Open another terminal:
+
+```bash
+cd frontend
+npm install
+```
+
+Create `.env` inside the frontend folder:
+
+```env
+VITE_API_URL=http://localhost:5000/api/v1
+```
+
+Start the frontend:
+
+```bash
+npm run dev
+```
+
+Frontend URL:
+
+```text
+http://localhost:5173
+```
+
+## MongoDB Compass Connection
+
+1. Start MongoDB Community Server.
+2. Open MongoDB Compass.
+3. Enter the following connection string:
+
+```text
+mongodb://127.0.0.1:27017/
+```
+
+4. Click Connect.
+5. The application database name is `medislot`.
+
+## API Health Check
+
+Open the following URL in your browser:
+
+```text
+http://localhost:5000/api/health
+```
+
+Expected response:
+
+```json
+{
+  "success": true,
+  "message": "MediSlot API is running",
+  "database": "connected"
+}
+```
+
+## Main Features
+
+- Patient registration and login.
+- JWT-based authentication.
+- Doctor listing and availability.
+- Appointment booking and cancellation.
+- Patient appointment history.
+- Doctor appointment status management.
+- Role-based access control.
+- API response caching.
+- Asynchronous appointment reminders.
+
+*Features will be implemented progressively as part of the practical tasks.*
+
+## Environment Variables
+
+| Variable | Description |
+|---|---|
+| PORT | Backend server port |
+| MONGO_URI | MongoDB connection string |
+| JWT_SECRET | JWT authentication secret |
+| VITE_API_URL | Frontend API base URL |
+
+## Academic Information
+
+- **Subject:** ITUE301 – Advanced Web Development Frameworks
+- **University:** CHARUSAT
+- **Branch:** Information Technology
+- **Semester:** 5
+- **Project:** MediSlot Clinic Appointment Booking System
+- **Practical Set:** B
+
+## Security
+
+- Passwords are stored using bcrypt hashing.
+- JWT is used for authentication.
+- Environment variables are used for sensitive configuration.
+- `.env` files are excluded from Git.
+
+## License
+
+This project is developed for academic and educational purposes.
