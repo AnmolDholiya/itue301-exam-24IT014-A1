@@ -40,7 +40,7 @@ const seedData = async () => {
       console.log('Seeded doctor user: doctor@medislot.com');
     }
 
-    // 3. Seed Doctors
+    // 3. Seed Doctors (different specializations, fees 100-5000, at least one unavailable)
     const doctorsList = [
       {
         user: doctorUser._id,
@@ -60,6 +60,12 @@ const seedData = async () => {
         specialization: 'Pediatrician',
         consultationFee: 650,
         isAvailable: true,
+      },
+      {
+        name: 'Dr. Kavita Nair',
+        specialization: 'Cardiologist',
+        consultationFee: 1200,
+        isAvailable: false,
       },
     ];
 

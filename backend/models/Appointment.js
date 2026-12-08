@@ -4,49 +4,48 @@ const appointmentSchema = new mongoose.Schema(
   {
     appointmentNo: {
       type: String,
-      required: true,
+      required: [true, 'Appointment number is required'],
       unique: true,
     },
-    patient: {
+    patientId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      required: [true, 'Patient ID is required'],
     },
-    doctor: {
+    doctorId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Doctor',
-      required: true,
-    },
-    doctorName: {
-      type: String,
-      required: true,
+      required: [true, 'Doctor ID is required'],
     },
     date: {
-      type: String,
-      required: true,
+      type: Date,
+      required: [true, 'Appointment date is required'],
     },
     timeSlot: {
       type: String,
-      required: true,
+      required: [true, 'Time slot is required'],
       enum: ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '12:00', '12:30'],
     },
     visitType: {
       type: String,
-      required: true,
       enum: ['in-person', 'video'],
+      default: 'in-person',
+    },
+    fee: {
+      type: Number,
+      min: [0, 'Fee cannot be negative'],
     },
     status: {
       type: String,
       enum: ['booked', 'checked-in', 'in-consultation', 'completed', 'cancelled'],
       default: 'booked',
     },
-    fee: {
-      type: Number,
-      required: true,
-      min: 0,
-    },
   },
   { timestamps: true }
 );
+
+// Compound indexes for fast slot conflict checks and patient appointment history
+appointmentSchema.index({ doctorId: 1, date: 1, timeSlot: 1 });
+appointmentSchema.index({ patientId: 1, date: -1 });
 
 module.exports = mongoose.model('Appointment', appointmentSchema);

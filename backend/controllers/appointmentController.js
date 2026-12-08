@@ -2,16 +2,38 @@ const mongoose = require('mongoose');
 const Appointment = require('../models/Appointment');
 const Doctor = require('../models/Doctor');
 
-const ALLOWED_STATUSES = ['booked', 'checked-in', 'in-consultation', 'completed', 'cancelled'];
+// Allowed forward-only status transitions
+const NEXT_STATUS = {
+  booked: 'checked-in',
+  'checked-in': 'in-consultation',
+  'in-consultation': 'completed',
+};
+
+/**
+ * Normalizes a date string (YYYY-MM-DD or ISO) to midnight UTC
+ * so same-day bookings compare consistently.
+ */
+const toMidnightUTC = (dateInput) => {
+  if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
+    return new Date(`${dateInput}T00:00:00.000Z`);
+  }
+  const d = new Date(dateInput);
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+};
 
 /**
  * Helper to find an appointment by MongoDB _id or appointmentNo.
+ * Throws CastError if idOrNo looks like an invalid ObjectId when no appointmentNo matches.
  */
 const findAppointmentByIdentifier = async (idOrNo) => {
   if (mongoose.Types.ObjectId.isValid(idOrNo)) {
     return Appointment.findById(idOrNo);
   }
-  return Appointment.findOne({ appointmentNo: idOrNo });
+  if (typeof idOrNo === 'string' && idOrNo.startsWith('MS')) {
+    return Appointment.findOne({ appointmentNo: idOrNo });
+  }
+  // Trigger Mongoose CastError handling in global errorHandler for invalid ObjectIds
+  return Appointment.findById(idOrNo);
 };
 
 /**
@@ -20,26 +42,26 @@ const findAppointmentByIdentifier = async (idOrNo) => {
  */
 const createAppointment = async (req, res, next) => {
   try {
-    const { doctorId, date, timeSlot, visitType } = req.body;
+    const { doctorId, date, timeSlot, visitType = 'in-person' } = req.body;
 
+    // 1. Validate doctor existence and availability
     const doctor = await Doctor.findById(doctorId);
-    if (!doctor) {
-      return res.status(404).json({
-        success: false,
-        message: 'Doctor not found.',
-      });
-    }
-
-    if (!doctor.isAvailable) {
+    if (!doctor || !doctor.isAvailable) {
       return res.status(400).json({
         success: false,
-        message: 'Selected doctor is currently unavailable.',
+        message: !doctor
+          ? 'Doctor does not exist.'
+          : 'Selected doctor is currently unavailable.',
       });
     }
 
+    // 2. Store appointment date at midnight UTC
+    const appointmentDate = toMidnightUTC(date);
+
+    // 3. Prevent double booking (ignore cancelled appointments)
     const existingBooking = await Appointment.findOne({
-      doctor: doctorId,
-      date,
+      doctorId,
+      date: appointmentDate,
       timeSlot,
       status: { $ne: 'cancelled' },
     });
@@ -51,24 +73,25 @@ const createAppointment = async (req, res, next) => {
       });
     }
 
-    // Calculate fee on the server (never trust client-sent fee)
+    // 4. Calculate fee on the server (ignore any fee sent by frontend)
     const fee =
       visitType === 'video'
         ? Math.round(doctor.consultationFee * 0.8)
         : doctor.consultationFee;
 
-    const appointmentNo = `MS-${Date.now().toString().slice(-6)}`;
+    // 5. Generate unique appointmentNo: MS + timestamp + 3 random digits
+    const randomDigits = Math.floor(100 + Math.random() * 900);
+    const appointmentNo = `MS${Date.now()}${randomDigits}`;
 
     const appointment = await Appointment.create({
       appointmentNo,
-      patient: req.user.id,
-      doctor: doctor._id,
-      doctorName: doctor.name,
-      date,
+      patientId: req.user.id,
+      doctorId: doctor._id,
+      date: appointmentDate,
       timeSlot,
       visitType,
-      status: 'booked',
       fee,
+      status: 'booked',
     });
 
     res.status(201).json({
@@ -83,11 +106,15 @@ const createAppointment = async (req, res, next) => {
 
 /**
  * GET /api/v1/appointments/my
- * Returns only the logged-in patient's appointments.
+ * Returns logged-in patient's appointments sorted by date newest first,
+ * with doctor name and specialization populated.
  */
 const getMyAppointments = async (req, res, next) => {
   try {
-    const appointments = await Appointment.find({ patient: req.user.id }).sort({ createdAt: -1 });
+    const appointments = await Appointment.find({ patientId: req.user.id })
+      .sort({ date: -1, createdAt: -1 })
+      .populate('doctorId', 'name specialization');
+
     res.status(200).json({
       success: true,
       appointments,
@@ -99,7 +126,7 @@ const getMyAppointments = async (req, res, next) => {
 
 /**
  * PATCH /api/v1/appointments/:id/cancel
- * Allows only the appointment owner to cancel their appointment.
+ * Allows only the appointment owner to cancel when status is 'booked'.
  */
 const cancelAppointment = async (req, res, next) => {
   try {
@@ -112,24 +139,17 @@ const cancelAppointment = async (req, res, next) => {
       });
     }
 
-    if (appointment.patient.toString() !== req.user.id) {
+    if (appointment.patientId.toString() !== req.user.id) {
       return res.status(403).json({
         success: false,
         message: 'Access denied. You can only cancel your own appointments.',
       });
     }
 
-    if (appointment.status === 'cancelled') {
+    if (appointment.status !== 'booked') {
       return res.status(400).json({
         success: false,
-        message: 'Appointment is already cancelled.',
-      });
-    }
-
-    if (appointment.status === 'completed') {
-      return res.status(400).json({
-        success: false,
-        message: 'Completed appointments cannot be cancelled.',
+        message: `Cannot cancel an appointment with status '${appointment.status}'. Only booked appointments can be cancelled.`,
       });
     }
 
@@ -148,16 +168,17 @@ const cancelAppointment = async (req, res, next) => {
 
 /**
  * PATCH /api/v1/appointments/:id/status
- * Doctor-only endpoint to update appointment status.
+ * Doctor-only endpoint enforcing forward-only status transitions:
+ * booked -> checked-in -> in-consultation -> completed
  */
 const updateAppointmentStatus = async (req, res, next) => {
   try {
     const { status } = req.body;
 
-    if (!status || !ALLOWED_STATUSES.includes(status)) {
+    if (!status) {
       return res.status(400).json({
         success: false,
-        message: `Invalid status. Allowed values: ${ALLOWED_STATUSES.join(', ')}.`,
+        message: 'New status is required.',
       });
     }
 
@@ -167,6 +188,14 @@ const updateAppointmentStatus = async (req, res, next) => {
       return res.status(404).json({
         success: false,
         message: 'Appointment not found.',
+      });
+    }
+
+    const allowedNext = NEXT_STATUS[appointment.status];
+    if (!allowedNext || allowedNext !== status) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid status transition from '${appointment.status}' to '${status}'.`,
       });
     }
 

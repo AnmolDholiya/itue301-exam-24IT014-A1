@@ -1,44 +1,43 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-
-/**
- * Temporary demonstration authentication helper.
- * Replace this function with a real POST /api/v1/auth/login API call in Task 3.
- */
-function demoAuthenticate(email, password) {
-  if (!email.trim() || !password.trim()) {
-    return { success: false, message: 'Please enter both email and password.' };
-  }
-
-  return {
-    success: true,
-    user: { email: email.trim(), name: email.split('@')[0] },
-    token: 'demo-jwt-token-task1',
-    role: 'patient',
-  };
-}
+import { API_BASE_URL } from '../api/apiConfig';
 
 function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const { user, token, role, login, logout } = useAuth();
   const navigate = useNavigate();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setLoading(true);
 
-    const result = demoAuthenticate(email, password);
-    if (!result.success) {
-      setError(result.message);
-      return;
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), password }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.message || 'Invalid email or password.');
+        return;
+      }
+
+      login(data.user, data.token, data.user.role);
+      navigate(data.user.role === 'doctor' ? '/doctor' : '/book');
+    } catch (err) {
+      setError('Unable to connect to server. Please make sure the backend is running.');
+    } finally {
+      setLoading(false);
     }
-
-    login(result.user, result.token, result.role);
-    navigate('/book');
   };
 
   if (token) {
@@ -92,7 +91,7 @@ function LoginPage() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="patient@example.com"
+              placeholder="patient@medislot.com"
               required
             />
           </label>
@@ -108,8 +107,8 @@ function LoginPage() {
             />
           </label>
 
-          <button type="submit" className="btn-primary btn-full">
-            Sign In
+          <button type="submit" className="btn-primary btn-full" disabled={loading}>
+            {loading ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
       </div>

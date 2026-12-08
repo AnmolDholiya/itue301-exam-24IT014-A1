@@ -198,6 +198,24 @@ Expected response:
 | Before lazy loading | 276.91 kB (gzip: 87.28 kB) |
 | After lazy loading | 277.16 kB (gzip: 87.58 kB) + `DoctorPanel` chunk: 1.13 kB (gzip: 0.46 kB) |
 
+## Database Schema Design, Indexes & Business Rules
+
+### Schemas (`backend/models/`)
+- **User (`User.js`):** `name` (required), `email` (required, unique, lowercase), `password` (required, `select: false`), `phone` (required, 10-digit pattern), `role` (`patient`, `doctor`, `admin`; default `patient`), `{ timestamps: true }`.
+- **Doctor (`Doctor.js`):** `name` (required), `specialization` (required), `consultationFee` (required, `100`–`5000`), `isAvailable` (Boolean, default `true`), `{ timestamps: true }`.
+- **Appointment (`Appointment.js`):** `appointmentNo` (required, unique), `patientId` (ref `User`, required), `doctorId` (ref `Doctor`, required), `date` (Date at midnight UTC, required), `timeSlot` (enum `09:00`–`12:30`, required), `visitType` (`in-person` / `video`, default `in-person`), `fee` (min `0`), `status` (`booked`, `checked-in`, `in-consultation`, `completed`, `cancelled`; default `booked`), `{ timestamps: true }`.
+
+### Database Indexes
+- `{ doctorId: 1, date: 1, timeSlot: 1 }` — Speeds up double-booking slot conflict checks.
+- `{ patientId: 1, date: -1 }` — Optimizes fetching a patient's appointments sorted newest first.
+
+### Business Rules
+- **Server-Side Fee Calculation:** `in-person` = 100% of `consultationFee`; `video` = 80% of `consultationFee` rounded to the nearest rupee (client-sent fees are ignored).
+- **Double-Booking Prevention:** Returns `409 Conflict` if a non-cancelled appointment already exists for the same `doctorId`, `date` (midnight UTC), and `timeSlot`.
+- **Doctor Availability:** Returns `400 Bad Request` if the doctor does not exist or has `isAvailable: false`.
+- **Cancellation:** Only the appointment owner can cancel, and only when `status === 'booked'` (`400` otherwise); cancelled slots become available for rebooking.
+- **Forward-Only Status Transitions:** Doctors can only advance status sequentially: `booked → checked-in → in-consultation → completed` (backward or skipped transitions return `400`).
+
 ## Richardson Maturity Model
 
 The MediSlot REST API reaches **Level 2 (HTTP Verbs & Status Codes)** of the Richardson Maturity Model because it organizes endpoints around distinct resource URIs (`/auth`, `/doctors`, `/appointments`) and uses proper HTTP methods (`GET`, `POST`, `PATCH`) with standard HTTP status codes (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `500`). It does not implement Level 3 (HATEOAS hypermedia links in every response), keeping JSON payloads simple and lightweight for the React client.
