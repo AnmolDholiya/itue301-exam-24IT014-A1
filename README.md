@@ -198,6 +198,10 @@ Expected response:
 | Before lazy loading | 276.91 kB (gzip: 87.28 kB) |
 | After lazy loading | 277.16 kB (gzip: 87.58 kB) + `DoctorPanel` chunk: 1.13 kB (gzip: 0.46 kB) |
 
+## Richardson Maturity Model
+
+The MediSlot REST API reaches **Level 2 (HTTP Verbs & Status Codes)** of the Richardson Maturity Model because it organizes endpoints around distinct resource URIs (`/auth`, `/doctors`, `/appointments`) and uses proper HTTP methods (`GET`, `POST`, `PATCH`) with standard HTTP status codes (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `500`). It does not implement Level 3 (HATEOAS hypermedia links in every response), keeping JSON payloads simple and lightweight for the React client.
+
 ## Security
 
 - Passwords are stored using bcrypt hashing.
