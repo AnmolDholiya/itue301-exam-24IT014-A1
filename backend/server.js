@@ -6,6 +6,7 @@ const mongoose = require('mongoose');
 const connectDB = require('./config/db');
 const requestLogger = require('./middleware/requestLogger');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
+const registerReminderListener = require('./listeners/reminderListener');
 
 const authRoutes = require('./routes/authRoutes');
 const doctorRoutes = require('./routes/doctorRoutes');
@@ -52,6 +53,7 @@ app.use(errorHandler);
  */
 const startServer = async () => {
   await connectDB();
+  registerReminderListener();
 
   app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);

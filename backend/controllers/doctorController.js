@@ -1,13 +1,30 @@
 const mongoose = require('mongoose');
 const Doctor = require('../models/Doctor');
+const cache = require('../config/cache');
+
+const DOCTORS_CACHE_KEY = 'doctors:all';
 
 /**
  * GET /api/v1/doctors
  * Public endpoint returning all doctors and their consultation fees.
+ * Uses node-cache (TTL 60s) and sets X-Cache: HIT or MISS.
  */
 const getDoctors = async (req, res, next) => {
   try {
-    const doctors = await Doctor.find().sort({ name: 1 });
+    const cachedDoctors = cache.get(DOCTORS_CACHE_KEY);
+
+    if (cachedDoctors) {
+      res.set('X-Cache', 'HIT');
+      return res.status(200).json({
+        success: true,
+        doctors: cachedDoctors,
+      });
+    }
+
+    const doctors = await Doctor.find().sort({ name: 1 }).lean();
+    cache.set(DOCTORS_CACHE_KEY, doctors);
+
+    res.set('X-Cache', 'MISS');
     res.status(200).json({
       success: true,
       doctors,
@@ -20,6 +37,7 @@ const getDoctors = async (req, res, next) => {
 /**
  * PATCH /api/v1/doctors/:id
  * Doctor-only endpoint to update doctor availability.
+ * Invalidates the doctors cache so the next GET fetches fresh data.
  */
 const updateDoctorAvailability = async (req, res, next) => {
   try {
@@ -60,6 +78,9 @@ const updateDoctorAvailability = async (req, res, next) => {
         message: 'Doctor not found.',
       });
     }
+
+    // Invalidate cached doctor list
+    cache.del(DOCTORS_CACHE_KEY);
 
     res.status(200).json({
       success: true,

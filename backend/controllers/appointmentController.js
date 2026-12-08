@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Appointment = require('../models/Appointment');
 const Doctor = require('../models/Doctor');
+const appointmentEvents = require('../events/appointmentEvents');
 
 // Allowed forward-only status transitions
 const NEXT_STATUS = {
@@ -92,6 +93,14 @@ const createAppointment = async (req, res, next) => {
       visitType,
       fee,
       status: 'booked',
+    });
+
+    // Emit background reminder event without blocking the HTTP 201 response
+    appointmentEvents.emit('appointment-booked', {
+      appointmentNo: appointment.appointmentNo,
+      doctorName: doctor.name,
+      date,
+      timeSlot,
     });
 
     res.status(201).json({

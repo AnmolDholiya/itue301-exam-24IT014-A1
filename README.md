@@ -220,6 +220,25 @@ Expected response:
 
 The MediSlot REST API reaches **Level 2 (HTTP Verbs & Status Codes)** of the Richardson Maturity Model because it organizes endpoints around distinct resource URIs (`/auth`, `/doctors`, `/appointments`) and uses proper HTTP methods (`GET`, `POST`, `PATCH`) with standard HTTP status codes (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `500`). It does not implement Level 3 (HATEOAS hypermedia links in every response), keeping JSON payloads simple and lightweight for the React client.
 
+## Cache Performance Testing (`GET /api/v1/doctors`)
+
+| Request | Response Time |
+|---|---|
+| MISS 1 | 95.69 ms |
+| MISS 2 | 23.24 ms |
+| MISS 3 | 24.75 ms |
+| HIT 1 | 27.09 ms |
+| HIT 2 | 21.98 ms |
+| HIT 3 | 22.05 ms |
+| Average MISS | 47.89 ms |
+| Average HIT | 23.71 ms |
+
+Cache HIT responses are faster on average because `node-cache` serves the doctor list directly from RAM instead of querying MongoDB over the network/socket.
+
+## Scaling Analysis (3 Backend Instances Behind a Load Balancer)
+
+If MediSlot runs across 3 backend instances behind a load balancer, in-memory `node-cache` becomes inconsistent across instances (invalidating on instance A leaves stale data on instances B and C), in-process `EventEmitter` reminders are lost if that instance restarts, and separate read-then-write slot checks can cause race conditions when two patients book the same slot simultaneously on different instances. To solve this, replace `node-cache` with a shared **Redis** cache, move background reminders to a centralized **message queue** (such as BullMQ or RabbitMQ), enforce database-level atomic booking protection using **MongoDB transactions or partial unique constraints** on `{ doctorId, date, timeSlot }`, and keep all backend instances **stateless**.
+
 ## Security
 
 - Passwords are stored using bcrypt hashing.
